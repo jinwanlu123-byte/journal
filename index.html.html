@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Journal - 감성 일기 앱</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        iosBg: '#F2F2F7',
+                        iosDarkBg: '#000000',
+                        iosCard: '#FFFFFF',
+                        iosDarkCard: '#1C1C1E',
+                        iosBlue: '#007AFF',
+                        iosPurple: '#5856D6',
+                        iosGreen: '#34C759',
+                        iosRed: '#FF3B30',
+                        iosOrange: '#FF9500',
+                    },
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', '"Helvetica Neue"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar & glassmorphism */
+        ::-webkit-scrollbar { width: 0px; background: transparent; }
+        .glass {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+        .dark .glass {
+            background: rgba(28, 28, 30, 0.75);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        @keyframes pulse-subtle {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.03); opacity: 0.9; }
+        }
+        .animate-pulse-subtle { animation: pulse-subtle 3s infinite ease-in-out; }
+    </style>
+</head>
+<body class="bg-iosBg dark:bg-iosDarkBg text-slate-900 dark:text-slate-100 font-sans min-h-screen flex flex-col justify-center items-center p-0 md:p-4 select-none">
+
+    <!-- Mobile App Container -->
+    <div class="w-full max-w-md h-screen md:h-[880px] bg-slate-50 dark:bg-zinc-900 md:rounded-[48px] shadow-2xl overflow-hidden flex flex-col relative border-0 md:border-8 border-slate-800">
+        
+        <!-- Status Bar Simulation -->
+        <div class="w-full px-6 pt-3 pb-1 flex justify-between items-center text-xs font-semibold z-30 select-none opacity-80">
+            <span id="status-time">09:41</span>
+            <div class="flex items-center space-x-2">
+                <i data-lucide="signal" class="w-3.5 h-3.5"></i>
+                <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
+                <i data-lucide="battery-charging" class="w-4 h-4"></i>
+            </div>
+        </div>
+
+        <!-- ==================== LOCK SCREEN SCREEN ==================== -->
+        <div id="lock-screen" class="absolute inset-0 bg-slate-900 text-white z-50 flex flex-col items-center justify-between py-16 px-6 transition-transform duration-500">
+            <div class="flex flex-col items-center mt-8">
+                <div class="w-20 h-20 rounded-2xl bg-gradient-to-tr from-purple-600 via-indigo-500 to-blue-400 flex items-center justify-center shadow-lg shadow-purple-500/30 mb-4 animate-pulse-subtle">
+                    <i data-lucide="book-open" class="w-10 h-10 text-white"></i>
+                </div>
+                <h1 class="text-2xl font-bold tracking-tight">Journal</h1>
+                <p class="text-xs text-slate-400 mt-1">보호된 나의 일기장</p>
+            </div>
+
+            <div class="flex flex-col items-center w-full max-w-xs">
+                <div id="biometric-btn" onclick="unlockApp()" class="cursor-pointer group flex flex-col items-center bg-white/10 hover:bg-white/20 active:scale-95 transition-all p-6 rounded-3xl backdrop-blur-md border border-white/10 w-full">
+                    <div class="w-16 h-16 rounded-full bg-blue-500/20 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                        <i data-lucide="scan-face" class="w-10 h-10 text-blue-400"></i>
+                    </div>
+                    <span class="text-sm font-medium text-slate-200">Face ID로 잠금 해제</span>
+                    <span class="text-xs text-slate-400 mt-1">또는 탭하여 시작</span>
+                </div>
+            </div>
+
+            <div class="text-xs text-slate-500 flex items-center gap-1">
+                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i> 온디바이스 암호화 처리됨
+            </div>
+        </div>
+
+        <!-- ==================== MAIN APP CONTAINER ==================== -->
+        <div class="flex-1 flex flex-col overflow-hidden relative">
+
+            <!-- Main Header -->
+            <header class="px-5 pt-3 pb-3 flex justify-between items-center z-20">
+                <div>
+                    <h1 class="text-2xl font-extrabold tracking-tight">일기</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400" id="current-date-header">2026년 8월 20일 목요일</p>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <button onclick="toggleDarkMode()" class="p-2.5 rounded-full bg-slate-200/60 dark:bg-zinc-800 text-slate-700 dark:text-slate-200 active:scale-90 transition">
+                        <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+                        <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+                    </button>
+                    <button onclick="lockApp()" class="p-2.5 rounded-full bg-slate-200/60 dark:bg-zinc-800 text-slate-700 dark:text-slate-200 active:scale-90 transition" title="앱 잠그기">
+                        <i data-lucide="lock" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Search & Filter Bar -->
+            <div class="px-5 mb-3 z-20">
+                <div class="relative flex items-center">
+                    <i data-lucide="search" class="w-4 h-4 absolute left-3 text-slate-400"></i>
+                    <input type="text" id="search-input" oninput="filterEntries()" placeholder="일기, 위치, 사진 검색..." 
+                        class="w-full pl-9 pr-4 py-2 bg-slate-200/50 dark:bg-zinc-800/80 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-iosBlue/50 transition">
+                </div>
+            </div>
+
+            <!-- Filter Categories Pill Bar -->
+            <div class="px-5 mb-3 flex gap-2 overflow-x-auto hide-scrollbar z-20 text-xs">
+                <button onclick="setFilter('all')" id="filter-all" class="px-3.5 py-1.5 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-medium whitespace-nowrap shadow-sm">전체</button>
+                <button onclick="setFilter('photos')" id="filter-photos" class="px-3.5 py-1.5 rounded-full bg-slate-200/80 dark:bg-zinc-800 text-slate-600 dark:text-slate-300 font-medium whitespace-nowrap flex items-center gap-1">
+                    <i data-lucide="image" class="w-3 h-3 text-purple-500"></i> 사진
+                </button>
+                <button onclick="setFilter('location')" id="filter-location" class="px-3.5 py-1.5 rounded-full bg-slate-200/80 dark:bg-zinc-800 text-slate-600 dark:text-slate-300 font-medium whitespace-nowrap flex items-center gap-1">
+                    <i data-lucide="map-pin" class="w-3 h-3 text-red-500"></i> 장소
+                </button>
+                <button onclick="setFilter('audio')" id="filter-audio" class="px-3.5 py-1.5 rounded-full bg-slate-200/80 dark:bg-zinc-800 text-slate-600 dark:text-slate-300 font-medium whitespace-nowrap flex items-center gap-1">
+                    <i data-lucide="mic" class="w-3 h-3 text-blue-500"></i> 음성
+                </button>
+            </div>
+
+            <!-- Main Content Area -->
+            <main class="flex-1 overflow-y-auto px-5 pb-24 hide-scrollbar space-y-4" id="main-content">
+
+                <!-- Prompts Carousel (Apple Journal Style) -->
+                <div id="prompt-section" class="mb-4">
+                    <div class="flex justify-between items-center mb-2 px-1">
+                        <span class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-iosBlue"></i> 오늘의 추천 글감
+                        </span>
+                        <button onclick="refreshPrompt()" class="text-xs text-iosBlue font-medium hover:underline flex items-center gap-0.5">
+                            <i data-lucide="refresh-cw" class="w-3 h-3"></i> 다른 추천
+                        </button>
+                    </div>
+
+                    <div id="prompt-card" class="bg-gradient-to-br from-blue-500/10 via-indigo-500/10 to-purple-500/10 dark:from-blue-900/30 dark:to-purple-900/30 border border-blue-500/20 rounded-2xl p-4 relative overflow-hidden shadow-sm">
+                        <div class="flex items-start justify-between">
+                            <div class="pr-6">
+                                <span class="inline-block px-2 py-0.5 bg-iosBlue/20 text-iosBlue dark:text-blue-300 rounded-md text-[10px] font-bold mb-1" id="prompt-category">방문한 장소</span>
+                                <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-snug" id="prompt-text">
+                                    "최근 방문한 성수동 카페에서 가장 인상 깊었던 인테리어나 디저트는 무엇이었나요?"
+                                </h3>
+                            </div>
+                            <button onclick="openEditorWithPrompt()" class="bg-iosBlue text-white p-2 rounded-xl hover:bg-blue-600 transition shadow-md shrink-0">
+                                <i data-lucide="pen-tool" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Entries List -->
+                <div class="space-y-3" id="entries-container">
+                    <!-- Dynamic rendering target -->
+                </div>
+
+            </main>
+
+            <!-- Bottom Floating Action Button & Nav -->
+            <div class="absolute bottom-0 inset-x-0 glass border-t border-slate-200/50 dark:border-zinc-800 px-6 py-3 flex justify-between items-center z-20">
+                <button onclick="switchTab('feed')" id="tab-feed" class="flex flex-col items-center gap-1 text-iosBlue">
+                    <i data-lucide="book-open" class="w-5 h-5"></i>
+                    <span class="text-[10px] font-medium">타임라인</span>
+                </button>
+
+                <!-- Center (+) Journal Create Button -->
+                <button onclick="openEditor()" class="w-14 h-14 -mt-7 rounded-full bg-gradient-to-tr from-iosBlue to-indigo-500 text-white flex items-center justify-center shadow-lg shadow-blue-500/40 hover:scale-105 active:scale-95 transition-all">
+                    <i data-lucide="plus" class="w-7 h-7"></i>
+                </button>
+
+                <button onclick="switchTab('calendar')" id="tab-calendar" class="flex flex-col items-center gap-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <i data-lucide="calendar" class="w-5 h-5"></i>
+                    <span class="text-[10px] font-medium">달력</span>
+                </button>
+            </div>
+
+        </div>
+
+        <!-- ==================== EDITOR MODAL ==================== -->
+        <div id="editor-modal" class="absolute inset-0 bg-white dark:bg-zinc-900 z-40 transform translate-y-full transition-transform duration-300 flex flex-col">
+            <!-- Modal Header -->
+            <div class="px-5 py-3 border-b border-slate-200 dark:border-zinc-800 flex justify-between items-center bg-slate-50 dark:bg-zinc-900">
+                <button onclick="closeEditor()" class="text-sm font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">취소</button>
+                <span class="text-sm font-bold text-slate-800 dark:text-slate-100" id="editor-modal-title">새 일기</span>
+                <button onclick="saveEntry()" class="text-sm font-bold px-3 py-1 bg-iosBlue text-white rounded-full hover:bg-blue-600 transition shadow-sm">완료</button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-5 space-y-4">
+                <!-- Date selector info -->
+                <div class="flex justify-between items-center text-xs text-slate-400">
+                    <span id="editor-date-display">2026.08.20 (목) 14:15</span>
+                    <div class="flex items-center gap-1 bg-slate-100 dark:bg-zinc-800 px-2 py-1 rounded-md">
+                        <i data-lucide="smile" class="w-3.5 h-3.5 text-amber-500"></i>
+                        <select id="mood-select" class="bg-transparent text-xs text-slate-700 dark:text-slate-200 focus:outline-none">
+                            <option value="😊 기쁨">😊 기쁨</option>
+                            <option value="🌿 평온">🌿 평온</option>
+                            <option value="☕ 휴식">☕ 휴식</option>
+                            <option value="🔥 열정">🔥 열정</option>
+                            <option value="🌧 감성">🌧 감성</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Prompt reference tag if created from prompt -->
+                <div id="editor-prompt-badge" class="hidden bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-xl p-2.5 text-xs text-iosBlue flex items-start gap-2">
+                    <i data-lucide="sparkles" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <span id="editor-prompt-text">글감 추천 주제</span>
+                </div>
+
+                <!-- Title Input -->
+                <input type="text" id="entry-title" placeholder="제목을 입력하세요" 
+                    class="w-full text-xl font-bold bg-transparent text-slate-900 dark:text-slate-100 focus:outline-none placeholder-slate-300 dark:placeholder-zinc-600">
+
+                <!-- Content Input -->
+                <textarea id="entry-content" rows="7" placeholder="오늘 있었던 기억하고 싶은 일들을 남겨보세요..." 
+                    class="w-full bg-transparent text-slate-700 dark:text-slate-200 focus:outline-none placeholder-slate-300 dark:placeholder-zinc-600 resize-none text-sm leading-relaxed"></textarea>
+
+                <!-- Attached Location Badge Preview -->
+                <div id="attached-location-preview" class="hidden flex items-center justify-between bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 p-2.5 rounded-xl text-xs text-red-600 dark:text-red-400">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="map-pin" class="w-4 h-4"></i>
+                        <span id="attached-location-name" class="font-medium">서울 성수동 카페거리</span>
+                    </div>
+                    <button onclick="removeAttachedLocation()" class="p-1 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-full">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+
+                <!-- Attached Photos Grid Preview -->
+                <div id="attached-photos-container" class="grid grid-cols-3 gap-2"></div>
+
+                <!-- Attached Audio Preview -->
+                <div id="attached-audio-preview" class="hidden bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 p-3 rounded-xl flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-full bg-iosBlue text-white flex items-center justify-center">
+                            <i data-lucide="volume-2" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-slate-800 dark:text-slate-200">음성 메모 (00:45)</p>
+                            <p class="text-[10px] text-slate-400">오늘 저녁 바람 소리</p>
+                        </div>
+                    </div>
+                    <button onclick="removeAttachedAudio()" class="p-1 text-slate-400 hover:text-slate-600">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Toolbar Options Bar -->
+            <div class="p-3 border-t border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900/80 flex justify-around items-center text-iosBlue">
+                <!-- Photo Upload Simulation Button -->
+                <label class="cursor-pointer flex flex-col items-center gap-0.5 p-2 rounded-xl hover:bg-slate-200/50 dark:hover:bg-zinc-800 transition">
+                    <i data-lucide="image" class="w-5 h-5"></i>
+                    <span class="text-[10px] text-slate-600 dark:text-slate-300">사진 추가</span>
+                    <input type="file" accept="image/*" multiple class="hidden" onchange="handleImageSelect(event)">
+                </label>
+
+                <!-- Get Location Button -->
+                <button onclick="attachLocation()" class="flex flex-col items-center gap-0.5 p-2 rounded-xl hover:bg-slate-200/50 dark:hover:bg-zinc-800 transition">
+                    <i data-lucide="map-pin" class="w-5 h-5 text-red-500"></i>
+                    <span class="text-[10px] text-slate-600 dark:text-slate-300">위치 첨부</span>
+                </button>
+
+                <!-- Voice Recording Simulation Button -->
+                <button onclick="attachAudio()" class="flex flex-col items-center gap-0.5 p-2 rounded-xl hover:bg-slate-200/50 dark:hover:bg-zinc-800 transition">
+                    <i data-lucide="mic" class="w-5 h-5 text-purple-500"></i>
+                    <span class="text-[10px] text-slate-600 dark:text-slate-300">음성 녹음</span>
+                </button>
+
+                <!-- Camera Preset Photo Quick Add -->
+                <button onclick="addPresetPhoto()" class="flex flex-col items-center gap-0.5 p-2 rounded-xl hover:bg-slate-200/50 dark:hover:bg-zinc-800 transition">
+                    <i data-lucide="camera" class="w-5 h-5 text-emerald-500"></i>
+                    <span class="text-[10px] text-slate-600 dark:text-slate-300">샘플 사진</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ==================== DETAIL VIEW MODAL ==================== -->
+        <div id="detail-modal" class="absolute inset-0 bg-white dark:bg-zinc-900 z-40 transform translate-y-full transition-transform duration-300 flex flex-col">
+            <div class="px-5 py-3 border-b border-slate-200 dark:border-zinc-800 flex justify-between items-center bg-slate-50 dark:bg-zinc-900">
+                <button onclick="closeDetail()" class="text-iosBlue flex items-center gap-1 text-sm font-medium">
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i> 뒤로
+                </button>
+                <div class="flex items-center space-x-2">
+                    <button onclick="deleteCurrentEntry()" class="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-full">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-5 space-y-4" id="detail-modal-body">
+                <!-- Content inserted dynamically -->
+            </div>
+        </div>
+
+        <!-- ==================== SCHEDULE MODAL ==================== -->
+        <div id="schedule-modal" class="absolute inset-0 bg-white dark:bg-zinc-900 z-40 transform translate-y-full transition-transform duration-300 flex flex-col">
+            <div class="px-5 py-3 border-b border-slate-200 dark:border-zinc-800 flex justify-between items-center bg-slate-50 dark:bg-zinc-900">
+                <button onclick="closeScheduleModal()" class="text-sm font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">취소</button>
+                <span class="text-sm font-bold text-slate-800 dark:text-slate-100">새 일정 추가</span>
+                <button onclick="saveSchedule()" class="text-sm font-bold px-3 py-1 bg-iosOrange text-white rounded-full hover:bg-orange-600 transition shadow-sm">저장</button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-5 space-y-4">
+                <div class="text-xs text-slate-400 font-medium" id="schedule-date-display">
+                    2026년 8월 20일
+                </div>
+
+                <!-- Schedule Title -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">일정 제목</label>
+                    <input type="text" id="schedule-title" placeholder="예: 팀 주간 회의, 서점 방문" 
+                        class="w-full px-3 py-2.5 bg-slate-100 dark:bg-zinc-800 rounded-xl text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-iosOrange/50">
+                </div>
+
+                <!-- Schedule Time -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">시간</label>
+                    <input type="time" id="schedule-time" value="14:00" 
+                        class="w-full px-3 py-2.5 bg-slate-100 dark:bg-zinc-800 rounded-xl text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-iosOrange/50">
+                </div>
+
+                <!-- Schedule Category Color -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">테그 / 색상</label>
+                    <div class="flex items-center gap-3" id="schedule-color-selector">
+                        <button type="button" onclick="selectScheduleColor('orange')" data-color="orange" class="w-8 h-8 rounded-full bg-iosOrange ring-2 ring-offset-2 ring-iosOrange flex items-center justify-center text-white text-xs shadow-sm">✓</button>
+                        <button type="button" onclick="selectScheduleColor('blue')" data-color="blue" class="w-8 h-8 rounded-full bg-iosBlue flex items-center justify-center text-white text-xs shadow-sm"></button>
+                        <button type="button" onclick="selectScheduleColor('green')" data-color="green" class="w-8 h-8 rounded-full bg-iosGreen flex items-center justify-center text-white text-xs shadow-sm"></button>
+                        <button type="button" onclick="selectScheduleColor('purple')" data-color="purple" class="w-8 h-8 rounded-full bg-iosPurple flex items-center justify-center text-white text-xs shadow-sm"></button>
+                    </div>
+                </div>
+
+                <!-- Schedule Notes -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">메모 (선택)</label>
+                    <textarea id="schedule-note" rows="3" placeholder="일정에 필요한 준비물이나 장소 메모..." 
+                        class="w-full px-3 py-2 bg-slate-100 dark:bg-zinc-800 rounded-xl text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-iosOrange/50 resize-none"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- Notification Toast -->
+        <div id="toast" class="absolute top-12 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-xs px-4 py-2 rounded-full backdrop-blur-md z-50 transform -translate-y-16 opacity-0 transition-all duration-300 shadow-xl flex items-center gap-2 pointer-events-none">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toast-message">저장되었습니다</span>
+        </div>
+
+    </div>
+
+    <script>
+        // Sample Initial Data
+        let entries = [
+            {
+                id: '1',
+                title: '성수동 감성 카페 탐방 ☕',
+                content: '오늘 따뜻한 햇살 아래 성수동 신상 디저트 카페를 방문했다. 아인슈페너의 부드러운 크림과 고소한 에스프레소 향이 기분을 상쾌하게 만들어 주었다. 구석에 정갈하게 놓인 화분들이 인상적이었음.',
+                date: '2026-08-20T11:30:00',
+                location: '서울 성수동 카페거리',
+                mood: '☕ 휴식',
+                images: [
+                    'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=600&q=80',
+                    'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=600&q=80'
+                ],
+                hasAudio: false,
+                prompt: '방문한 장소에서 인상 깊었던 모먼트'
+            },
+            {
+                id: '2',
+                title: '한강 공원 저녁 러닝 🏃‍♂️',
+                content: '시원한 바람을 맞으며 5km를 달렸다. 한강에 비친 주황색 노을빛이 너무 예뻐서 잠시 멈춰 섰다. 운동 후 마시는 시원한 이온음료는 언제나 최고다!',
+                date: '2026-08-18T19:20:00',
+                location: '반포 한강공원',
+                mood: '🔥 열정',
+                images: [
+                    'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80'
+                ],
+                hasAudio: true,
+                prompt: ''
+            },
+            {
+                id: '3',
+                title: '주말 서재 정리와 독서 📚',
+                content: '묵혀두었던 책장을 정리하고 평소 읽고 싶었던 디자인 서적을 완독했다. 조용한 클래식 음악과 함께 내면의 고요함을 되찾은 유익한 주말 시간.',
+                date: '2026-08-15T15:00:00',
+                location: '우리집 서재',
+                mood: '🌿 평온',
+                images: [],
+                hasAudio: false,
+                prompt: ''
+            }
+        ];
+
+        // Schedule Data
+        let schedules = [
+            {
+                id: 's1',
+                date: '2026-08-20',
+                time: '14:30',
+                title: '디자인 팀 주간 상태 점검 회의 💻',
+                note: '신규 일기 앱 UI 피드백 공유',
+                color: 'orange',
+                completed: false
+            },
+            {
+                id: 's2',
+                date: '2026-08-20',
+                time: '19:00',
+                title: '저녁 저널링 & 개인 서적 읽기 📖',
+                note: '디자인 시스템 서적 3장까지',
+                color: 'blue',
+                completed: true
+            },
+            {
+                id: 's3',
+                date: '2026-08-22',
+                time: '11:00',
+                title: '주말 브런치 약속 🥞',
+                note: '강남역 브런치 카페',
+                color: 'green',
+                completed: false
+            },
+            {
+                id: 's4',
+                date: '2026-08-25',
+                time: '10:00',
+                title: '건강검진 예약 🏥',
+                note: '금식 12시간 준수',
+                color: 'purple',
+                completed: false
+            }
+        ];
+
+        const samplePrompts = [
+            { category: "방문한 장소", text: "최근 방문했던 장소 중 다시 가고 싶은 곳은 어디인가요? 그곳의 분위기는 어땠나요?" },
+            { category: "감사한 순간", text: "오늘 나에게 작은 기쁨을 준 사람이나 소소한 일에 대해 적어보세요." },
+            { category: "운동 & 활동", text: "오늘 신체를 움직이며 느꼈던 솔직한 감정과 신체 상태는 어땠나요?" },
+            { category: "음악 & 감성", text: "오늘 가장 많이 들었던 노래나 소리는 무엇이며 어떤 생각이 들었나요?" }
+        ];
+
+        let currentFilter = 'all';
+        let currentTab = 'feed';
+        let selectedPromptText = '';
+        let editorImages = [];
+        let editorLocation = null;
+        let editorAudio = false;
+        let activeDetailId = null;
+
+        // Calendar Date Navigation States
+        let calCurrentYear = 2026;
+        let calCurrentMonth = 7; // 0-indexed (7 = August)
+        let calSelectedDateStr = '2026-08-20';
+        let scheduleSelectedColor = 'orange';
+
+        // Initialize App
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            updateCurrentTime();
+            setInterval(updateCurrentTime, 30000);
+            renderEntries();
+            refreshPrompt();
+        });
+
+        function updateCurrentTime() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const mins = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('status-time').textContent = `${hours}:${mins}`;
+            
+            const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+            document.getElementById('current-date-header').textContent = now.toLocaleDateString('ko-KR', options);
+        }
+
+        // Lock Screen Controls
+        function unlockApp() {
+            const lockScreen = document.getElementById('lock-screen');
+            lockScreen.style.transform = 'translateY(-100%)';
+            showToast('Face ID로 잠금 해제되었습니다');
+        }
+
+        function lockApp() {
+            const lockScreen = document.getElementById('lock-screen');
+            lockScreen.style.transform = 'translateY(0)';
+        }
+
+        function toggleDarkMode() {
+            document.documentElement.classList.toggle('dark');
+        }
+
+        function setFilter(filterType) {
+            currentFilter = filterType;
+            
+            // Reset button styles
+            ['all', 'photos', 'location', 'audio'].forEach(f => {
+                const btn = document.getElementById(`filter-${f}`);
+                if (f === filterType) {
+                    btn.className = 'px-3.5 py-1.5 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-medium whitespace-nowrap shadow-sm';
+                } else {
+                    btn.className = 'px-3.5 py-1.5 rounded-full bg-slate-200/80 dark:bg-zinc-800 text-slate-600 dark:text-slate-300 font-medium whitespace-nowrap flex items-center gap-1';
+                }
+            });
+
+            renderEntries();
+        }
+
+        function filterEntries() {
+            renderEntries();
+        }
+
+        function renderEntries() {
+            const container = document.getElementById('entries-container');
+            const searchKeyword = document.getElementById('search-input').value.toLowerCase().trim();
+
+            let filtered = entries.filter(item => {
+                // Filter pill
+                if (currentFilter === 'photos' && item.images.length === 0) return false;
+                if (currentFilter === 'location' && !item.location) return false;
+                if (currentFilter === 'audio' && !item.hasAudio) return false;
+
+                // Search keyword
+                if (searchKeyword) {
+                    const matchTitle = item.title.toLowerCase().includes(searchKeyword);
+                    const matchContent = item.content.toLowerCase().includes(searchKeyword);
+                    const matchLoc = item.location && item.location.toLowerCase().includes(searchKeyword);
+                    return matchTitle || matchContent || matchLoc;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 text-slate-400">
+                        <i data-lucide="book-x" class="w-12 h-12 mx-auto mb-2 opacity-50"></i>
+                        <p class="text-sm">작성된 일기가 없습니다.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = filtered.map(item => {
+                const dateObj = new Date(item.date);
+                const dateStr = `${dateObj.getMonth() + 1}월 ${dateObj.getDate()}일 (${['일','월','화','수','목','금','토'][dateObj.getDay()]})`;
+
+                return `
+                    <div onclick="openDetail('${item.id}')" class="bg-white dark:bg-zinc-800/90 rounded-2xl p-4 shadow-sm hover:shadow-md transition cursor-pointer border border-slate-100 dark:border-zinc-800 space-y-2.5">
+                        <div class="flex justify-between items-start">
+                            <span class="text-xs font-bold text-iosBlue">${dateStr}</span>
+                            <span class="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-700 text-slate-600 dark:text-slate-300">${item.mood || '📝 일기'}</span>
+                        </div>
+
+                        ${item.prompt ? `
+                            <div class="text-[11px] text-indigo-500 font-medium flex items-center gap-1 bg-indigo-50 dark:bg-indigo-950/30 px-2 py-1 rounded-lg">
+                                <i data-lucide="sparkles" class="w-3 h-3"></i> ${item.prompt}
+                            </div>
+                        ` : ''}
+
+                        <h2 class="text-base font-bold text-slate-800 dark:text-slate-100 line-clamp-1">${escapeHtml(item.title)}</h2>
+                        <p class="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">${escapeHtml(item.content)}</p>
+
+                        ${item.images.length > 0 ? `
+                            <div class="grid grid-cols-${Math.min(item.images.length, 3)} gap-1.5 rounded-xl overflow-hidden pt-1">
+                                ${item.images.slice(0, 3).map(img => `
+                                    <img src="${img}" class="w-full h-24 object-cover rounded-lg" onerror="this.src='https://placehold.co/400x300/e2e8f0/64748b?text=Photo'">
+                                `).join('')}
+                            </div>
+                        ` : ''}
+
+                        <div class="flex items-center gap-3 pt-1 text-[11px] text-slate-400">
+                            ${item.location ? `
+                                <span class="flex items-center gap-1 text-red-500/90 font-medium">
+                                    <i data-lucide="map-pin" class="w-3 h-3"></i> ${item.location}
+                                </span>
+                            ` : ''}
+                            ${item.hasAudio ? `
+                                <span class="flex items-center gap-1 text-purple-500 font-medium">
+                                    <i data-lucide="mic" class="w-3 h-3"></i> 음성 첨부
+                                </span>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function refreshPrompt() {
+            const randomIndex = Math.floor(Math.random() * samplePrompts.length);
+            const p = samplePrompts[randomIndex];
+            document.getElementById('prompt-category').textContent = p.category;
+            document.getElementById('prompt-text').textContent = `"${p.text}"`;
+            selectedPromptText = p.text;
+        }
+
+        function openEditorWithPrompt() {
+            openEditor(selectedPromptText);
+        }
+
+        function openEditor(prompt = '') {
+            resetEditorForm();
+            if (prompt) {
+                document.getElementById('editor-prompt-badge').classList.remove('hidden');
+                document.getElementById('editor-prompt-text').textContent = prompt;
+                selectedPromptText = prompt;
+            } else {
+                document.getElementById('editor-prompt-badge').classList.add('hidden');
+                selectedPromptText = '';
+            }
+
+            const now = new Date();
+            document.getElementById('editor-date-display').textContent = 
+                `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')} (${['일','월','화','수','목','금','토'][now.getDay()]})`;
+
+            document.getElementById('editor-modal').style.transform = 'translateY(0)';
+        }
+
+        function closeEditor() {
+            document.getElementById('editor-modal').style.transform = 'translateY(100%)';
+        }
+
+        function resetEditorForm() {
+            document.getElementById('entry-title').value = '';
+            document.getElementById('entry-content').value = '';
+            editorImages = [];
+            editorLocation = null;
+            editorAudio = false;
+            renderEditorAttachments();
+        }
+
+        function handleImageSelect(event) {
+            const files = event.target.files;
+            if (!files || files.length === 0) return;
+
+            Array.from(files).forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    editorImages.push(e.target.result);
+                    renderEditorAttachments();
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function addPresetPhoto() {
+            const presets = [
+                'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=600&q=80',
+                'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=600&q=80',
+                'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=600&q=80'
+            ];
+            const pick = presets[Math.floor(Math.random() * presets.length)];
+            editorImages.push(pick);
+            renderEditorAttachments();
+            showToast('샘플 사진이 추가되었습니다');
+        }
+
+        function attachLocation() {
+            editorLocation = '서울 강남구 테헤란로';
+            renderEditorAttachments();
+            showToast('위치 정보가 첨부되었습니다');
+        }
+
+        function removeAttachedLocation() {
+            editorLocation = null;
+            renderEditorAttachments();
+        }
+
+        function attachAudio() {
+            editorAudio = true;
+            renderEditorAttachments();
+            showToast('음성 녹음이 추가되었습니다');
+        }
+
+        function removeAttachedAudio() {
+            editorAudio = false;
+            renderEditorAttachments();
+        }
+
+        function removeImage(index) {
+            editorImages.splice(index, 1);
+            renderEditorAttachments();
+        }
+
+        function renderEditorAttachments() {
+            // Location
+            const locContainer = document.getElementById('attached-location-preview');
+            if (editorLocation) {
+                locContainer.classList.remove('hidden');
+                document.getElementById('attached-location-name').textContent = editorLocation;
+            } else {
+                locContainer.classList.add('hidden');
+            }
+
+            // Photos
+            const photosContainer = document.getElementById('attached-photos-container');
+            photosContainer.innerHTML = editorImages.map((img, idx) => `
+                <div class="relative group">
+                    <img src="${img}" class="w-full h-20 object-cover rounded-xl border border-slate-200 dark:border-zinc-700">
+                    <button onclick="removeImage(${idx})" class="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1 hover:bg-black">
+                        <i data-lucide="x" class="w-3 h-3"></i>
+                    </button>
+                </div>
+            `).join('');
+
+            // Audio
+            const audioContainer = document.getElementById('attached-audio-preview');
+            if (editorAudio) {
+                audioContainer.classList.remove('hidden');
+            } else {
+                audioContainer.classList.add('hidden');
+            }
+
+            lucide.createIcons();
+        }
+
+        function saveEntry() {
+            const title = document.getElementById('entry-title').value.trim();
+            const content = document.getElementById('entry-content').value.trim();
+            const mood = document.getElementById('mood-select').value;
+
+            if (!title && !content) {
+                showToast('제목 또는 내용을 입력해주세요');
+                return;
+            }
+
+            const newEntry = {
+                id: Date.now().toString(),
+                title: title || '제목 없음',
+                content: content,
+                date: new Date().toISOString(),
+                location: editorLocation,
+                mood: mood,
+                images: [...editorImages],
+                hasAudio: editorAudio,
+                prompt: selectedPromptText
+            };
+
+            entries.unshift(newEntry);
+            renderEntries();
+            closeEditor();
+            showToast('일기가 성공적으로 저장되었습니다!');
+        }
+
+        function openDetail(id) {
+            activeDetailId = id;
+            const item = entries.find(e => e.id === id);
+            if (!item) return;
+
+            const dateObj = new Date(item.date);
+            const fullDate = `${dateObj.getFullYear()}년 ${dateObj.getMonth() + 1}월 ${dateObj.getDate()}일 ${['일','월','화','수','목','금','토'][dateObj.getDay()]}요일`;
+
+            const modalBody = document.getElementById('detail-modal-body');
+            modalBody.innerHTML = `
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center text-xs text-slate-400">
+                        <span>${fullDate}</span>
+                        <span class="px-2.5 py-1 bg-slate-100 dark:bg-zinc-800 rounded-full font-medium text-slate-700 dark:text-slate-200">${item.mood}</span>
+                    </div>
+
+                    ${item.prompt ? `
+                        <div class="bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 rounded-xl p-3 text-xs text-indigo-600 dark:text-indigo-300 flex items-start gap-2">
+                            <i data-lucide="sparkles" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                            <div>
+                                <p class="font-bold">글감 추천 주제</p>
+                                <p class="mt-0.5">${item.prompt}</p>
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <h1 class="text-2xl font-extrabold text-slate-900 dark:text-slate-100">${escapeHtml(item.title)}</h1>
+                    <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">${escapeHtml(item.content)}</p>
+
+                    ${item.images.length > 0 ? `
+                        <div class="space-y-2 pt-2">
+                            ${item.images.map(img => `
+                                <img src="${img}" class="w-full rounded-2xl max-h-72 object-cover shadow-sm">
+                            `).join('')}
+                        </div>
+                    ` : ''}
+
+                    ${item.location ? `
+                        <div class="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 p-3 rounded-xl flex items-center gap-2 text-xs text-red-600 dark:text-red-400 font-medium">
+                            <i data-lucide="map-pin" class="w-4 h-4"></i>
+                            <span>위치: ${item.location}</span>
+                        </div>
+                    ` : ''}
+
+                    ${item.hasAudio ? `
+                        <div class="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 p-3 rounded-xl flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <button class="w-9 h-9 rounded-full bg-iosBlue text-white flex items-center justify-center shadow-sm">
+                                    <i data-lucide="play" class="w-4 h-4 ml-0.5"></i>
+                                </button>
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800 dark:text-slate-200">첨부된 음성 녹음</p>
+                                    <p class="text-[10px] text-slate-400">00:45 • AAC 음성 파일</p>
+                                </div>
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+
+            lucide.createIcons();
+            document.getElementById('detail-modal').style.transform = 'translateY(0)';
+        }
+
+        function closeDetail() {
+            document.getElementById('detail-modal').style.transform = 'translateY(100%)';
+            activeDetailId = null;
+        }
+
+        function deleteCurrentEntry() {
+            if (!activeDetailId) return;
+            entries = entries.filter(e => e.id !== activeDetailId);
+            renderEntries();
+            closeDetail();
+            showToast('일기가 삭제되었습니다');
+        }
+
+        // Tab Switching
+        function switchTab(tab) {
+            currentTab = tab;
+            const feedBtn = document.getElementById('tab-feed');
+            const calBtn = document.getElementById('tab-calendar');
+
+            if (tab === 'feed') {
+                feedBtn.className = 'flex flex-col items-center gap-1 text-iosBlue';
+                calBtn.className = 'flex flex-col items-center gap-1 text-slate-400 hover:text-slate-600';
+                document.getElementById('prompt-section').style.display = 'block';
+                renderEntries();
+            } else {
+                calBtn.className = 'flex flex-col items-center gap-1 text-iosBlue';
+                feedBtn.className = 'flex flex-col items-center gap-1 text-slate-400 hover:text-slate-600';
+                document.getElementById('prompt-section').style.display = 'none';
+                renderCalendarView();
+            }
+        }
+
+        function changeCalMonth(delta) {
+            calCurrentMonth += delta;
+            if (calCurrentMonth < 0) {
+                calCurrentMonth = 11;
+                calCurrentYear--;
+            } else if (calCurrentMonth > 11) {
+                calCurrentMonth = 0;
+                calCurrentYear++;
+            }
+            renderCalendarView();
+        }
+
+        function selectCalDate(dateStr) {
+            calSelectedDateStr = dateStr;
+            renderCalendarView();
+        }
+
+        function renderCalendarView() {
+            const container = document.getElementById('entries-container');
+            const year = calCurrentYear;
+            const month = calCurrentMonth; // 0-based
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const prevMonthDays = new Date(year, month, 0).getDate();
+
+            const monthNames = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'];
+
+            let daysHtml = '';
+
+            // Previous month trailing days
+            for (let i = firstDay - 1; i >= 0; i--) {
+                const dayNum = prevMonthDays - i;
+                daysHtml += `<div class="p-2 text-slate-300 dark:text-zinc-700 text-center text-xs select-none">${dayNum}</div>`;
+            }
+
+            // Current month days
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const isSelected = dateStr === calSelectedDateStr;
+
+                // Check for journal entries and schedules
+                const dayJournals = entries.filter(e => e.date.startsWith(dateStr));
+                const daySchedules = schedules.filter(s => s.date === dateStr);
+
+                const hasJournal = dayJournals.length > 0;
+                const hasSchedule = daySchedules.length > 0;
+
+                let cellBgClass = 'hover:bg-slate-100 dark:hover:bg-zinc-700/50 text-slate-800 dark:text-slate-100';
+                if (isSelected) {
+                    cellBgClass = 'bg-iosBlue text-white font-bold shadow-md scale-105';
+                }
+
+                daysHtml += `
+                    <div onclick="selectCalDate('${dateStr}')" 
+                        class="p-1.5 rounded-xl flex flex-col items-center justify-between cursor-pointer transition-all min-h-[44px] relative ${cellBgClass}">
+                        <span class="text-xs font-semibold">${day}</span>
+                        <div class="flex items-center gap-1 mt-1 h-1.5">
+                            ${hasJournal ? `<span class="w-1.5 h-1.5 ${isSelected ? 'bg-white' : 'bg-iosPurple'} rounded-full"></span>` : ''}
+                            ${hasSchedule ? `<span class="w-1.5 h-1.5 ${isSelected ? 'bg-amber-200' : 'bg-iosOrange'} rounded-full"></span>` : ''}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Selected Date Schedule & Journal Details Breakdown
+            const selectedDateObj = new Date(calSelectedDateStr);
+            const selectedDateFormatted = `${selectedDateObj.getFullYear()}년 ${selectedDateObj.getMonth() + 1}월 ${selectedDateObj.getDate()}일 (${['일','월','화','수','목','금','토'][selectedDateObj.getDay()]})`;
+
+            const selectedJournals = entries.filter(e => e.date.startsWith(calSelectedDateStr));
+            const selectedSchedules = schedules.filter(s => s.date === calSelectedDateStr);
+
+            container.innerHTML = `
+                <!-- Calendar Card -->
+                <div class="bg-white dark:bg-zinc-800 rounded-2xl p-4 shadow-sm border border-slate-100 dark:border-zinc-800">
+                    <div class="flex justify-between items-center mb-3 px-1">
+                        <span class="font-bold text-base text-slate-800 dark:text-slate-100">${year}년 ${monthNames[month]}</span>
+                        <div class="flex gap-1">
+                            <button onclick="changeCalMonth(-1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-600 dark:text-slate-300 transition">
+                                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="changeCalMonth(1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-600 dark:text-slate-300 transition">
+                                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-400 mb-1">
+                        <span class="text-red-400">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="text-blue-400">토</span>
+                    </div>
+
+                    <div class="grid grid-cols-7 gap-1">
+                        ${daysHtml}
+                    </div>
+
+                    <div class="flex items-center justify-center gap-4 mt-3 pt-2 border-t border-slate-100 dark:border-zinc-700/50 text-[10px] text-slate-400">
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-iosPurple"></span> 일기 작성됨</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-iosOrange"></span> 일정 등록됨</span>
+                    </div>
+                </div>
+
+                <!-- Selected Day Agenda Header -->
+                <div class="flex justify-between items-center px-1 pt-1">
+                    <h3 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">${selectedDateFormatted} 타임라인</h3>
+                    <div class="flex gap-2">
+                        <button onclick="openScheduleModal('${calSelectedDateStr}')" class="text-xs px-2.5 py-1 bg-iosOrange/10 text-iosOrange font-semibold rounded-lg hover:bg-iosOrange/20 transition flex items-center gap-1">
+                            <i data-lucide="plus" class="w-3 h-3"></i> 일정 추가
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Schedules List for Selected Day -->
+                <div class="space-y-2">
+                    <div class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <i data-lucide="calendar" class="w-3.5 h-3.5 text-iosOrange"></i> 일정 (${selectedSchedules.length})
+                    </div>
+                    ${selectedSchedules.length === 0 ? `
+                        <div class="bg-white dark:bg-zinc-800/60 rounded-xl p-3 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-zinc-700">
+                            등록된 일정이 없습니다.
+                        </div>
+                    ` : selectedSchedules.map(sch => {
+                        const colorMap = {
+                            orange: 'bg-iosOrange',
+                            blue: 'bg-iosBlue',
+                            green: 'bg-iosGreen',
+                            purple: 'bg-iosPurple'
+                        };
+                        return `
+                            <div class="bg-white dark:bg-zinc-800 rounded-xl p-3 shadow-sm border border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-3">
+                                    <button onclick="toggleScheduleDone('${sch.id}')" class="w-5 h-5 rounded-md border flex items-center justify-center transition ${sch.completed ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-zinc-600 hover:border-iosOrange'}">
+                                        ${sch.completed ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+                                    </button>
+                                    <div class="w-1 h-8 rounded-full ${colorMap[sch.color] || 'bg-iosOrange'}"></div>
+                                    <div>
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">${sch.time}</span>
+                                            <h4 class="text-xs font-bold text-slate-800 dark:text-slate-100 ${sch.completed ? 'line-through text-slate-400 dark:text-slate-500' : ''}">${escapeHtml(sch.title)}</h4>
+                                        </div>
+                                        ${sch.note ? `<p class="text-[11px] text-slate-400 mt-0.5 line-clamp-1">${escapeHtml(sch.note)}</p>` : ''}
+                                    </div>
+                                </div>
+                                <button onclick="deleteSchedule('${sch.id}')" class="text-slate-300 hover:text-red-500 transition p-1">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+
+                <!-- Journals List for Selected Day -->
+                <div class="space-y-2 pt-2">
+                    <div class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <i data-lucide="book-open" class="w-3.5 h-3.5 text-iosPurple"></i> 작성한 일기 (${selectedJournals.length})
+                    </div>
+                    ${selectedJournals.length === 0 ? `
+                        <div class="bg-white dark:bg-zinc-800/60 rounded-xl p-3 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-zinc-700">
+                            작성한 일기가 없습니다.
+                        </div>
+                    ` : selectedJournals.map(item => `
+                        <div onclick="openDetail('${item.id}')" class="bg-white dark:bg-zinc-800 rounded-xl p-3 shadow-sm border border-slate-100 dark:border-zinc-800 cursor-pointer hover:shadow-md transition">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-xs font-bold text-slate-800 dark:text-slate-100">${escapeHtml(item.title)}</span>
+                                <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-700 text-slate-500">${item.mood}</span>
+                            </div>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">${escapeHtml(item.content)}</p>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+
+            lucide.createIcons();
+        }
+
+        function openScheduleModal(dateStr) {
+            calSelectedDateStr = dateStr;
+            const dateObj = new Date(dateStr);
+            const formatted = `${dateObj.getFullYear()}년 ${dateObj.getMonth() + 1}월 ${dateObj.getDate()}일 (${['일','월','화','수','목','금','토'][dateObj.getDay()]})`;
+            
+            document.getElementById('schedule-date-display').textContent = formatted;
+            document.getElementById('schedule-title').value = '';
+            document.getElementById('schedule-time').value = '14:00';
+            document.getElementById('schedule-note').value = '';
+            selectScheduleColor('orange');
+
+            document.getElementById('schedule-modal').style.transform = 'translateY(0)';
+        }
+
+        function closeScheduleModal() {
+            document.getElementById('schedule-modal').style.transform = 'translateY(100%)';
+        }
+
+        function selectScheduleColor(color) {
+            scheduleSelectedColor = color;
+            const container = document.getElementById('schedule-color-selector');
+            const btns = container.querySelectorAll('button');
+            btns.forEach(btn => {
+                const btnColor = btn.getAttribute('data-color');
+                if (btnColor === color) {
+                    btn.classList.add('ring-2', 'ring-offset-2', `ring-ios${color.charAt(0).toUpperCase() + color.slice(1)}`);
+                    btn.textContent = '✓';
+                } else {
+                    btn.className = `w-8 h-8 rounded-full bg-ios${btnColor.charAt(0).toUpperCase() + btnColor.slice(1)} flex items-center justify-center text-white text-xs shadow-sm`;
+                    btn.textContent = '';
+                }
+            });
+        }
+
+        function saveSchedule() {
+            const title = document.getElementById('schedule-title').value.trim();
+            const time = document.getElementById('schedule-time').value;
+            const note = document.getElementById('schedule-note').value.trim();
+
+            if (!title) {
+                showToast('일정 제목을 입력해주세요');
+                return;
+            }
+
+            const newSchedule = {
+                id: 'sch_' + Date.now(),
+                date: calSelectedDateStr,
+                time: time || '00:00',
+                title: title,
+                note: note,
+                color: scheduleSelectedColor,
+                completed: false
+            };
+
+            schedules.push(newSchedule);
+            closeScheduleModal();
+            renderCalendarView();
+            showToast('일정이 추가되었습니다!');
+        }
+
+        function toggleScheduleDone(id) {
+            const item = schedules.find(s => s.id === id);
+            if (item) {
+                item.completed = !item.completed;
+                renderCalendarView();
+                showToast(item.completed ? '일정을 완료했습니다!' : '일정 완료 해제');
+            }
+        }
+
+        function deleteSchedule(id) {
+            schedules = schedules.filter(s => s.id !== id);
+            renderCalendarView();
+            showToast('일정이 삭제되었습니다');
+        }
+
+        // Utilities
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.style.transform = 'translate(-50%, 16px)';
+            toast.style.opacity = '1';
+            setTimeout(() => {
+                toast.style.transform = 'translate(-50%, -64px)';
+                toast.style.opacity = '0';
+            }, 2500);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
